@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eye-Strain & Posture Buddy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#10161a; --panel:#182127; --line:#2a373f; --text:#e6eef0; --muted:#8fa3ab;
+    --good:#4fd18b; --warn:#ffb347; --bad:#ff5f5f; --info:#6cc8ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+  main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:1.5rem;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .hidden{display:none !important}
+
+  /* ---------- Start page ---------- */
+  #startPage{min-height:calc(100vh - 72px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:center}
+  @media(max-width:800px){#startPage{grid-template-columns:1fr;gap:24px;padding-top:12px}}
+  #startPage h1{font-size:2.4rem;line-height:1.1;margin-bottom:12px}
+  #startPage .lead{color:var(--muted);font-size:1.05rem;max-width:44ch;margin:0 0 24px}
+  .steps{list-style:none;padding:0;margin:0 0 28px;counter-reset:s}
+  .steps li{counter-increment:s;position:relative;padding:0 0 14px 40px;max-width:46ch}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;
+    border:1px solid var(--info);color:var(--info);display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:700}
+  .steps b{display:block}
+  .steps span{color:var(--muted)}
+  .bigstart{font-size:1.1rem;padding:13px 28px}
+  #startErr{color:var(--bad);margin-top:12px;max-width:46ch}
+  .preview{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .preview svg{width:100%;height:auto;display:block}
+  .preview p{margin:10px 0 0;color:var(--muted);font-size:.9rem;text-align:center}
+
+  /* ---------- Tracker ---------- */
+  .grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+  @media(max-width:800px){.grid{grid-template-columns:1fr}}
+  .stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3;border:1px solid var(--line)}
+  .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .guide{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;text-align:center;
+    background:linear-gradient(transparent,rgba(0,0,0,.8));font-weight:600}
+  .guide small{display:block;font-weight:400;color:#cfdde2}
+  .guide .count{font-size:1.8rem;line-height:1.2}
+  .ended{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted);background:#0a0f12}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .stat{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+  .stat:last-of-type{border-bottom:0}
+  .stat span:first-child{color:var(--muted)}
+  .stat b{font-size:1.15rem;font-variant-numeric:tabular-nums}
+  .status{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:#0d1317;border-left:4px solid var(--muted);font-weight:600}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  button{font:inherit;font-weight:600;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:#0d1317;color:var(--text);cursor:pointer}
+  button.primary{background:var(--info);color:#06222f;border-color:var(--info)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+  .hint{color:var(--muted);font-size:.85rem;margin-top:10px}
+  #summary{margin-top:16px}
+  #summary h2,.log h2{font-size:1rem;margin:0 0 8px}
+  .log{margin-top:16px}
+  .log-wrap{max-height:200px;overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:.82rem;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel)}
+  @media(prefers-reduced-motion:no-preference){.status{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- ================= START PAGE ================= -->
+<section id="startPage">
+  <div>
+    <h1>Eye-Strain &amp; Posture Buddy</h1>
+    <p class="lead">Your webcam watches how often you blink and how you sit, and nudges you when you start to strain. Everything runs in your browser; no video leaves your device.</p>
+    <ol class="steps">
+      <li><b>Fit your face in the oval</b><span>Sit upright at a comfortable distance. Hold still for 3 seconds and your posture is calibrated automatically.</span></li>
+      <li><b>Work as normal</b><span>Blink rate and posture are tracked live. Too few blinks gives a beep; slouching plays a slap.</span></li>
+      <li><b>Stop for your summary</b><span>See your average blinks per minute and posture score, and download the log as CSV.</span></li>
+    </ol>
+    <button class="primary bigstart" id="startBtn">Start session</button>
+    <div id="startErr" class="hidden"></div>
+  </div>
+  <div class="preview" aria-hidden="true">
+    <svg viewBox="0 0 400 300">
+      <rect width="400" height="300" rx="8" fill="#0a0f12"/>
+      <ellipse cx="200" cy="140" rx="82" ry="108" fill="none" stroke="#6cc8ff" stroke-width="3" stroke-dasharray="10 8"/>
+      <circle cx="200" cy="120" r="46" fill="#22313a"/>
+      <path d="M110 300 Q200 190 290 300Z" fill="#22313a"/>
+      <circle cx="182" cy="115" r="5" fill="#4fd18b"/><circle cx="218" cy="115" r="5" fill="#4fd18b"/>
+    </svg>
+    <p>This is the position you'll be asked to hold.</p>
+  </div>
+</section>
+
+<!-- ================= TRACKER ================= -->
+<section id="app" class="hidden">
+  <h1>Eye-Strain &amp; Posture Buddy</h1>
+  <p class="sub">Tracking is running locally in your browser.</p>
+
+  <div class="grid">
+    <div>
+      <div class="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="canvas"></canvas>
+        <div class="guide" id="guide"></div>
+        <div class="ended hidden" id="endedMsg">Session ended.</div>
+      </div>
+      <div class="controls">
+        <button id="calBtn">Recalibrate (C)</button>
+        <button id="stopBtn" class="primary">Stop &amp; summary (Q)</button>
+        <button id="csvBtn" disabled>Download CSV</button>
+        <button id="homeBtn" class="hidden">Back to start page</button>
+        <button id="againBtn" class="hidden primary">New session</button>
+      </div>
+      <p class="hint">Calibration starts by itself: fit your face in the dashed oval and hold still. Sound must be on for alerts.</p>
+    </div>
+
+    <div>
+      <div class="panel" aria-live="polite">
+        <div class="stat"><span>Total blinks</span><b id="blinks">0</b></div>
+        <div class="stat"><span>Blinks / min</span><b id="bpm">0</b></div>
+        <div class="stat"><span>Session time</span><b id="elapsed">0:00</b></div>
+        <div class="status" id="posture">Not started</div>
+        <div class="status" id="eye">Not started</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="summary">
+    <h2>Session summary</h2>
+    <div id="summaryBody"></div>
+  </div>
+
+  <div class="panel log">
+    <h2>Session log (every 10 seconds)</h2>
+    <div class="log-wrap">
+      <table>
+        <thead><tr><th>Timestamp</th><th>Total blinks</th><th>Blinks/min</th><th>Posture</th><th>Eye status</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script type="module">
+import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+// ---- Settings ----
+const MIN_HEALTHY_BPM = 10;      // alert if blinks/min drops below this after 60s
+const ALERT_COOLDOWN  = 25;      // seconds between beeps (low blink / too close)
+const WARMUP_SECONDS  = 60;
+const BAD_POSTURE_SECONDS = 4;   // too close: beep after this long
+const SLOUCH_SECONDS  = 2;       // slouching: slap sound after this long
+const SLAP_COOLDOWN   = 8;       // seconds between slap sounds
+const LOG_INTERVAL    = 10;
+const TOO_CLOSE_RATIO = 1.22;
+const SLOUCH_RATIO    = 0.25;
+const TILT_LIMIT_DEG  = 12;
+const EAR_CLOSED = 0.21;
+const BLINK_MIN_MS = 40, BLINK_MAX_MS = 600;
+const SLAP_URL = "https://www.myinstants.com/media/sounds/slap-sound-effect-funny-memes.mp3";
+
+// Auto-calibration: face must sit inside the guide oval and hold still
+const HOLD_SECONDS = 3;
+const GUIDE = { cx:0.5, cy:0.46, w:0.30 };   // oval centre and face width as a fraction of the frame
+const POS_TOL = 0.12, SIZE_TOL = 0.35;
+
+const RIGHT_EYE = [33, 160, 158, 133, 153, 144];
+const LEFT_EYE  = [362, 385, 387, 263, 373, 380];
+
+const $ = id => document.getElementById(id);
+const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+
+let landmarker = null, stream = null, running = false, audioCtx = null;
+const slap = new Audio(SLAP_URL);
+slap.preload = "auto";
+
+let blinkTimes, totalBlinks, closedSince, baselineW, baselineY, badPostureSince, slouchSince,
+    lastAlert, lastSlap, startTime, lastLogTime, bpmSamples, goodCount, totalCount, logRows,
+    lastVideoTime, postureStatus, calibrating, holdSince;
+
+function resetState(){
+  const now = performance.now() / 1000;
+  blinkTimes = []; totalBlinks = 0; closedSince = null;
+  baselineW = baselineY = null; badPostureSince = null; slouchSince = null;
+  lastAlert = -1e9; lastSlap = -1e9;
+  startTime = now; lastLogTime = now; bpmSamples = []; goodCount = 0; totalCount = 0;
+  logRows = []; lastVideoTime = -1; calibrating = true; holdSince = null;
+  postureStatus = "Calibrating";
+  $("logBody").innerHTML = "";
+  $("summary").classList.add("hidden");
+  $("csvBtn").disabled = true;
+}
+
+function beep(){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 850; o.type = "sine";
+    g.gain.setValueAtTime(0.25, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.18);
+  }catch(e){}
+}
+function playSlap(){
+  slap.currentTime = 0;
+  const p = slap.play();
+  if(p && p.catch) p.catch(beep);   // fall back to a beep if the sound can't load
+}
+
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+function ear(lm, idx){
+  const [p1,p2,p3,p4,p5,p6] = idx.map(i => lm[i]);
+  return (dist(p2,p6) + dist(p3,p5)) / (2 * dist(p1,p4));
+}
+function setStatus(el, text, color){ el.textContent = text; el.style.borderLeftColor = color; }
+const C = {good:"#4fd18b", warn:"#ffb347", bad:"#ff5f5f", info:"#6cc8ff", mute:"#8fa3ab"};
+function fmtTime(s){ s = Math.floor(s); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
+function stamp(){
+  const d = new Date(), p = n => String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function showGuide(html){ $("guide").innerHTML = html; $("guide").classList.toggle("hidden", !html); }
+
+function drawGuideOval(W, H, color){
+  ctx.save();
+  ctx.setLineDash([12, 9]); ctx.lineWidth = 3; ctx.strokeStyle = color;
+  const rx = GUIDE.w * W * 0.62, ry = rx * 1.3;
+  ctx.beginPath(); ctx.ellipse(GUIDE.cx*W, GUIDE.cy*H, rx, ry, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.restore();
+}
+
+async function start(){
+  $("startBtn").disabled = true;
+  $("startBtn").textContent = "Loading…";
+  $("startErr").classList.add("hidden");
+  try{
+    if(!landmarker){
+      const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+      landmarker = await FaceLandmarker.createFromOptions(fileset, {
+        baseOptions:{ modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task" },
+        runningMode:"VIDEO", numFaces:1
+      });
+    }
+    stream = await navigator.mediaDevices.getUserMedia({ video:{ width:640, height:480 }, audio:false });
+  }catch(err){
+    $("startErr").textContent = "Could not start: " + (err.message || err) + ". Allow camera access and open this file in Chrome, Edge or Firefox.";
+    $("startErr").classList.remove("hidden");
+    $("startBtn").disabled = false; $("startBtn").textContent = "Start session";
+    return;
+  }
+  // Unlock the slap sound while we still have the click gesture
+  slap.muted = true;
+  slap.play().then(() => { slap.pause(); slap.currentTime = 0; slap.muted = false; }).catch(() => { slap.muted = false; });
+
+  video.srcObject = stream;
+  await video.play();
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  $("startPage").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("endedMsg").classList.add("hidden");
+  $("homeBtn").classList.add("hidden"); $("againBtn").classList.add("hidden");
+  $("calBtn").classList.remove("hidden"); $("stopBtn").classList.remove("hidden");
+  resetState();
+  running = true;
+  requestAnimationFrame(loop);
+}
+
+function loop(){
+  if(!running) return;
+  const now = performance.now() / 1000;
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if(video.currentTime !== lastVideoTime){
+    lastVideoTime = video.currentTime;
+    const res = landmarker.detectForVideo(video, performance.now());
+    const lm = res.faceLandmarks && res.faceLandmarks[0];
+
+    let postureColor = C.bad, headAngle = 0;
+    postureStatus = calibrating ? "Calibrating" : "No face detected";
+    if(calibrating) postureColor = C.info;
+
+    if(lm){
+      let minX=1, minY=1, maxX=0, maxY=0;
+      for(const p of lm){ if(p.x<minX)minX=p.x; if(p.x>maxX)maxX=p.x; if(p.y<minY)minY=p.y; if(p.y>maxY)maxY=p.y; }
+      const x = minX*W, y = minY*H, w = (maxX-minX)*W, h = (maxY-minY)*H;
+
+      // Eye outlines + blink detection
+      const avgEar = (ear(lm, RIGHT_EYE) + ear(lm, LEFT_EYE)) / 2;
+      const closed = avgEar < EAR_CLOSED;
+      ctx.lineWidth = 2; ctx.setLineDash([]);
+      ctx.strokeStyle = closed ? "#ff5f5f" : "#4fd18b";
+      for(const idx of [RIGHT_EYE, LEFT_EYE]){
+        ctx.beginPath();
+        idx.forEach((k,i) => { const p = lm[k]; i ? ctx.lineTo(p.x*W,p.y*H) : ctx.moveTo(p.x*W,p.y*H); });
+        ctx.closePath(); ctx.stroke();
+      }
+      if(closed){ if(closedSince === null) closedSince = now; }
+      else{
+        if(closedSince !== null){
+          const ms = (now - closedSince) * 1000;
+          if(ms >= BLINK_MIN_MS && ms <= BLINK_MAX_MS){ totalBlinks++; blinkTimes.push(now); }
+        }
+        closedSince = null;
+      }
+
+      // Head tilt
+      const mid = idx => ({ x:(lm[idx[0]].x+lm[idx[3]].x)/2*W, y:(lm[idx[0]].y+lm[idx[3]].y)/2*H });
+      const a = mid(RIGHT_EYE), b = mid(LEFT_EYE);
+      headAngle = Math.abs(Math.atan2(b.y-a.y, b.x-a.x) * 180 / Math.PI);
+      if(headAngle > 90) headAngle = 180 - headAngle;
+
+      if(calibrating){
+        // Is the face inside the guide oval, at the right size?
+        const cx = (x + w/2) / W, cy = (y + h/2) / H, fw = w / W;
+        const inPos = Math.abs(cx - GUIDE.cx) < POS_TOL && Math.abs(cy - GUIDE.cy) < POS_TOL;
+        const inSize = Math.abs(fw - GUIDE.w) / GUIDE.w < SIZE_TOL;
+        const tiltOk = headAngle <= TILT_LIMIT_DEG;
+        drawGuideOval(W, H, (inPos && inSize && tiltOk) ? C.good : C.info);
+        ctx.setLineDash([]); ctx.lineWidth = 2; ctx.strokeStyle = "#4a90ff"; ctx.strokeRect(x, y, w, h);
+
+        if(inPos && inSize && tiltOk){
+          if(holdSince === null) holdSince = now;
+          const left = HOLD_SECONDS - (now - holdSince);
+          if(left <= 0){
+            baselineW = w; baselineY = y; calibrating = false; holdSince = null;
+            showGuide("");
+          }else{
+            showGuide(`<div class="count">${Math.ceil(left)}</div>Hold still…`);
+          }
+        }else{
+          holdSince = null;
+          let tip = "Fit your face inside the dashed oval";
+          if(!inSize) tip = (fw > GUIDE.w) ? "Move back a little" : "Move closer a little";
+          else if(!inPos) tip = "Centre your face in the oval";
+          else if(!tiltOk) tip = "Level your head";
+          showGuide(`${tip}<small>Sit upright. Calibration starts automatically.</small>`);
+        }
+      }else{
+        // Calibrated: show the target position as a faint box, then judge posture
+        ctx.setLineDash([8, 8]); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(79,209,139,.55)";
+        ctx.strokeRect(x + (w-baselineW)/2, baselineY, baselineW, baselineW * (h/w));
+        ctx.setLineDash([]); ctx.strokeStyle = "#4a90ff"; ctx.strokeRect(x, y, w, h);
+
+        if(w > baselineW * TOO_CLOSE_RATIO){ postureStatus = "TOO CLOSE! Move back"; postureColor = C.bad; }
+        else if(y > baselineY + baselineW * SLOUCH_RATIO){ postureStatus = "SLOUCHING! Sit upright"; postureColor = C.warn; }
+        else if(headAngle > TILT_LIMIT_DEG){ postureStatus = `HEAD TILTED (${headAngle.toFixed(0)} deg)`; postureColor = C.warn; }
+        else{ postureStatus = "Posture: GOOD"; postureColor = C.good; }
+      }
+    }else{
+      closedSince = null; holdSince = null;
+      if(calibrating){
+        drawGuideOval(W, H, C.info);
+        showGuide("No face found<small>Face the camera and fit your face in the oval.</small>");
+      }
+    }
+    setStatus($("posture"), postureStatus, postureColor);
+  }
+
+  // Rolling 60-second blink rate
+  blinkTimes = blinkTimes.filter(t => now - t <= 60);
+  const bpm = blinkTimes.length;
+  const elapsed = now - startTime;
+
+  let eyeStatus, eyeColor;
+  if(elapsed < WARMUP_SECONDS){ eyeStatus = `Warming up (${Math.ceil(WARMUP_SECONDS - elapsed)}s)`; eyeColor = C.mute; }
+  else if(bpm < MIN_HEALTHY_BPM){ eyeStatus = "LOW BLINK RATE! Look 20ft away (20s)"; eyeColor = C.bad; }
+  else{ eyeStatus = "Eye Strain: Low (Healthy)"; eyeColor = C.good; }
+  setStatus($("eye"), eyeStatus, eyeColor);
+
+  // Slouching -> slap sound
+  const isSlouch = postureStatus.startsWith("SLOUCHING");
+  if(isSlouch){ if(slouchSince === null) slouchSince = now; } else slouchSince = null;
+  if(slouchSince !== null && now - slouchSince >= SLOUCH_SECONDS && now - lastSlap >= SLAP_COOLDOWN){
+    playSlap(); lastSlap = now;
+  }
+
+  // Too close, or low blink rate -> beep
+  const isClose = postureStatus.startsWith("TOO CLOSE");
+  if(isClose){ if(badPostureSince === null) badPostureSince = now; } else badPostureSince = null;
+  const shouldBeep = (badPostureSince !== null && now - badPostureSince >= BAD_POSTURE_SECONDS)
+                  || (elapsed >= WARMUP_SECONDS && bpm < MIN_HEALTHY_BPM);
+  if(shouldBeep && now - lastAlert >= ALERT_COOLDOWN){ beep(); lastAlert = now; }
+
+  // Log every 10 seconds
+  if(now - lastLogTime >= LOG_INTERVAL){
+    const row = [stamp(), totalBlinks, bpm, postureStatus, eyeStatus];
+    logRows.push(row);
+    const tr = document.createElement("tr");
+    row.forEach(v => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+    $("logBody").prepend(tr);
+    $("csvBtn").disabled = false;
+    bpmSamples.push(bpm);
+    if(!calibrating && baselineW !== null){ totalCount++; if(postureStatus === "Posture: GOOD") goodCount++; }
+    lastLogTime = now;
+  }
+
+  $("blinks").textContent = totalBlinks;
+  $("bpm").textContent = bpm;
+  $("elapsed").textContent = fmtTime(elapsed);
+  requestAnimationFrame(loop);
+}
+
+function stop(){
+  if(!running) return;
+  running = false;
+  const duration = performance.now()/1000 - startTime;
+  if(stream) stream.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  showGuide("");
+  $("endedMsg").classList.remove("hidden");
+  $("calBtn").classList.add("hidden"); $("stopBtn").classList.add("hidden");
+  $("homeBtn").classList.remove("hidden"); $("againBtn").classList.remove("hidden");
+
+  const lines = [["Duration", `${Math.floor(duration)} seconds`], ["Total blinks", totalBlinks]];
+  if(bpmSamples.length) lines.push(["Average blinks/min", (bpmSamples.reduce((a,b)=>a+b,0)/bpmSamples.length).toFixed(1)]);
+  if(totalCount > 0) lines.push(["Good posture score", (goodCount/totalCount*100).toFixed(1) + "%"]);
+  $("summaryBody").innerHTML = lines.map(([k,v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("");
+  $("summary").classList.remove("hidden");
+  setStatus($("posture"), "Session ended", C.mute);
+  setStatus($("eye"), "Session ended", C.mute);
+}
+
+function recalibrate(){
+  if(!running) return;
+  calibrating = true; holdSince = null; baselineW = baselineY = null;
+  slouchSince = null; badPostureSince = null;
+}
+
+function downloadCsv(){
+  const rows = [["Timestamp","Total_Blinks","Blinks_Per_Min","Posture","Eye_Status"], ...logRows];
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
+  a.download = "session_log.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function goHome(){
+  $("app").classList.add("hidden");
+  $("startPage").classList.remove("hidden");
+  $("startBtn").disabled = false; $("startBtn").textContent = "Start session";
+}
+
+$("startBtn").addEventListener("click", start);
+$("againBtn").addEventListener("click", start);
+$("homeBtn").addEventListener("click", goHome);
+$("stopBtn").addEventListener("click", stop);
+$("calBtn").addEventListener("click", recalibrate);
+$("csvBtn").addEventListener("click", downloadCsv);
+document.addEventListener("keydown", e => {
+  if(!running) return;
+  const k = e.key.toLowerCase();
+  if(k === "c") recalibrate();
+  if(k === "q") stop();
+});
+setStatus($("posture"), "Not started", C.mute);
+setStatus($("eye"), "Not started", C.mute);
+</script>
+</body>
+</html>
